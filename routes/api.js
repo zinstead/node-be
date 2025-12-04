@@ -10,16 +10,26 @@ const { Joi, validateBody } = require("express-joi-validations");
 const { jwtSecretKey } = require("../config");
 
 const registerBody = Joi.object({
-  username: Joi.string().required().alphanum().min(1).max(10),
+  username: Joi.string().alphanum().min(1).max(10).required(),
   password: Joi.string()
-    .required()
-    .pattern(/^[\S]{6,12}$/),
+    .pattern(/^[\S]{6,12}$/)
+    .required(),
 });
 
 const updateUserinfoBody = Joi.object({
   id: Joi.number().integer().min(1).required(),
   nickname: Joi.string().required(),
-  email: Joi.string().email(),
+  email: Joi.string().email().required(),
+});
+
+const updatePwdBody = Joi.object({
+  password: Joi.string()
+    .pattern(/^[\S]{6,12}$/)
+    .required(),
+});
+
+const updatePortraitBody = Joi.object({
+  portrait: Joi.string().dataUri().required(),
 });
 
 router.use(function (req, res, next) {
@@ -113,9 +123,36 @@ router.post("/userinfo", validateBody(updateUserinfoBody), (req, res) => {
   });
 });
 
+router.post("/update/password", validateBody(updatePwdBody), (req, res) => {
+  const auth = req.auth;
+  const { password } = req.body;
+  const pwd = bcryptjs.hashSync(password, 10);
+  const sqlStr = "update ev_users set password=? where id=?";
+  db.query(sqlStr, [pwd, auth.id], (err, results) => {
+    if (err) return res.cc(err);
+    if (results.affectedRows !== 1) return res.cc("重置密码失败");
+    res.cc("重置密码成功", 0);
+  });
+});
+
+router.post(
+  "/update/portrait",
+  validateBody(updatePortraitBody),
+  (req, res) => {
+    const auth = req.auth;
+    const { portrait } = req.body;
+    const sqlStr = "update ev_users set portrait=? where id=?";
+    db.query(sqlStr, [portrait, auth.id], (err, results) => {
+      if (err) return res.cc(err);
+      if (results.affectedRows !== 1) return res.cc("更新头像失败");
+      res.cc("更新头像成功", 0);
+    });
+  }
+);
+
 router.post("/logout", (req, res) => {
   req.session.destroy(() => {
-    res.json({ code: 0, msg: "已退出登录" });
+    res.cc("已退出登录", 0);
   });
 });
 
